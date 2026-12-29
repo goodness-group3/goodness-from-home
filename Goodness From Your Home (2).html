@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Goodness From Your Home</title>
+<meta name="claude:search" content="A student prototype of a donation app. Visitors offer food, clothes or a demo amount of money, get a suggested receiver, and track a sample delivery. No real data is sent and no money moves.">
+<style>
+:root{--g:#0f6e56;--gd:#094a3a;--soft:#e8f5f0;--gold:#f2b84b;--ink:#17231f;--mute:#5b6b65;--bg:#f4f7f5;--card:#fff;--line:#d9e4df}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+#app{max-width:480px;margin:0 auto;min-height:100vh;padding:0 16px 90px}
+header{background:var(--g);color:#fff;margin:0 -16px 16px;padding:18px 16px;border-radius:0 0 22px 22px}
+h1{font-size:22px;line-height:1.25}h2{font-size:18px;margin:6px 0 10px}
+header p{opacity:.9;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 14px}
+.btn{display:block;width:100%;background:var(--g);color:#fff;font-weight:600;margin-top:8px}
+.alt{background:var(--soft);color:var(--gd)}
+.choice{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:#fff;border:1px solid var(--line);margin-bottom:10px;color:var(--ink)}
+.choice b{display:block}.choice small{color:var(--mute)}
+.ic{font-size:30px}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+input,select{width:100%;font:inherit;padding:11px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.err{color:#a32d2d;font-size:14px;min-height:21px;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stats div{background:#fff;border:1px solid var(--line);border-radius:12px;text-align:center;padding:10px 4px}
+.stats b{display:block;font-size:20px;color:var(--g)}.stats span{font-size:12px;color:var(--mute)}
+.tag{display:inline-block;background:var(--gold);color:#3b2a05;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700}
+.rec{width:100%;text-align:left;background:#fff;border:2px solid var(--line);margin-bottom:10px;color:var(--ink)}
+.rec[aria-pressed=true]{border-color:var(--g);background:var(--soft)}
+.step{display:flex;gap:12px;align-items:center;padding:8px 0;color:var(--mute)}
+.dot{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:14px;flex:none}
+.done{color:var(--ink);font-weight:600}.done .dot{background:var(--g);border-color:var(--g);color:#fff}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center}
+nav button{background:none;flex:1;max-width:120px;font-size:12px;color:var(--mute);border-radius:0;padding:8px 2px}
+nav button span{display:block;font-size:20px}
+nav button[aria-current=page]{color:var(--g);font-weight:700}
+.ar{font-size:21px;direction:rtl;text-align:right;line-height:2;margin:8px 0}
+ul{padding-left:20px}li{margin-bottom:4px}
+.row{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:5px 0;border-bottom:1px solid var(--line)}
+.row span:first-child{color:var(--mute)}.row span:last-child{text-align:right}
+.buddy{display:flex;gap:10px;align-items:flex-start}.face{font-size:44px;animation:bob 2s ease-in-out infinite}
+.bubble{background:var(--soft);border-radius:4px 16px 16px 16px;padding:10px 12px;font-size:14px;flex:1}
+.bar{height:12px;background:var(--line);border-radius:99px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--gold)}
+.badges{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.badge{border:2px dashed var(--line);border-radius:16px;text-align:center;padding:10px;font-size:13px;opacity:1;color:var(--mute)}
+.badge b{display:block;font-size:34px;filter:grayscale(1)}.badge.on{border:2px solid var(--gold);background:#fff8e8;color:var(--ink)}.badge.on b{filter:none}
+.sticker{font-size:64px;text-align:center;animation:bob 1.4s ease-in-out infinite}
+.conf{position:fixed;top:-30px;font-size:22px;pointer-events:none;animation:fall 2.6s linear forwards}
+@keyframes bob{50%{transform:translateY(-7px) rotate(4deg)}}@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.conf{display:none}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+const KEY="gfyh-v1";
+let db={list:[],seq:100};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.list))db=s}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const AREAS=["North area","Central area","South area"];
+const R={
+food:[{n:"Community Food Bank (sample)",a:1,max:48,note:"Collects cooked and packed food"},{n:"Neighbourhood Langar (sample)",a:0,max:8,note:"Serves meals the same day"},{n:"Family Ration Centre (sample)",a:2,max:999,note:"Takes dry ration with a longer life"}],
+clothes:[{n:"Clothing Centre (sample)",a:1,cat:["Adults","Children","Winter wear"],note:"Sorts and distributes to families"},{n:"Children's Home (sample)",a:0,cat:["Children"],note:"Needs children's clothes and school uniforms"},{n:"Winter Relief Team (sample)",a:2,cat:["Winter wear"],note:"Collects warm clothes and blankets"}],
+money:[{n:"School Supplies Fund (sample)",a:1,cause:"Education",note:"Books and bags for students"},{n:"Health Aid Trust (sample)",a:0,cause:"Health",note:"Medicines for patients in need"},{n:"Ration Support Fund (sample)",a:2,cause:"Food",note:"Monthly ration for families"}]};
+const ICON={food:"🍲",clothes:"👕",money:"💰"},NAME={food:"Food",clothes:"Clothes",money:"Money (demo)"};
+const STEPS=["Request placed","Receiver accepted","Volunteer collected","Delivered"];
+const STEPS_M=["Pledge placed","Receiver accepted","Demo payment received","Used for the cause"];
+let view="home",type="food",form={},pick=0,cur=null;
+const app=document.getElementById("app");
+const TRAIN={food:"rice biryani roti bread leftover food meal curry daal fruit vegetables milk cake pizza chicken meat cooked dinner lunch khana chawal sabzi ration flour atta",
+clothes:"clothes shirt shirts sweater sweaters jacket coat shoes pants trousers dress uniform blanket shawl socks kurta frock kapray kapde jootay wear winter",
+money:"money rupees rs cash amount fund zakat sadaqah fees pay paisay rupay medicine education support charity"};
+const WORDS={},VOCAB=new Set();
+for(const k in TRAIN){WORDS[k]=TRAIN[k].split(" ");WORDS[k].forEach(w=>VOCAB.add(w))}
+function classify(text){
+ const t=(text.toLowerCase().match(/[a-z]+/g)||[]).filter(w=>VOCAB.has(w));
+ if(!t.length)return null;
+ const s=Object.keys(WORDS).map(k=>[k,t.reduce((a,w)=>a+Math.log((WORDS[k].filter(x=>x===w).length+0.1)/(WORDS[k].length+0.1*VOCAB.size)),0)]);
+ const max=Math.max(...s.map(x=>x[1])),tot=s.reduce((a,x)=>a+Math.exp(x[1]-max),0);
+ s.sort((a,b)=>b[1]-a[1]);
+ return{type:s[0][0],conf:Math.round(100/tot),word:t[0]};
+}
+const points=()=>db.list.reduce((s,d)=>s+10+(d.step>=3?20:0),0);
+const level=p=>p>=150?["🏆","Kindness Champion",null]:p>=60?["🌳","Helping Tree",150]:p>=20?["🌿","Growing Helper",60]:["🌱","Kindness Seed",20];
+const badges=()=>{const h=t=>db.list.some(d=>d.type===t);return[["🍲","Food Saver","Donate food",h("food")],["🧣","Warm Heart","Donate clothes",h("clothes")],["📚","Hope Giver","Support a cause",h("money")],["🚚","Mission Complete","Get one delivered",db.list.some(d=>d.step>=3)]]};
+function confetti(){["🎉","⭐","💚","🌸","✨"].forEach((c,i)=>{for(let j=0;j<6;j++){const e=document.createElement("span");e.className="conf";e.textContent=c;e.style.left=Math.random()*95+"vw";e.style.animationDelay=Math.random()+"s";document.body.appendChild(e);setTimeout(()=>e.remove(),4000)}})}
+function ask(){
+ const q=document.getElementById("ai").value.trim(),r=classify(q),out=document.getElementById("err");
+ if(!r){out.textContent="I don't know these words yet. Try food, clothes or money words, or tap a card below.";return}
+ type=r.type;form={};const n=q.match(/\d+/);if(n)form.qty=n[0];
+ if(type!=="money")form.item=r.word[0].toUpperCase()+r.word.slice(1);
+ form.ai=r.conf;go("form");
+}
+function go(v){view=v;render();scrollTo(0,0)}
+const head=(t,s)=>`<header><h1>${t}</h1>${s?`<p>${s}</p>`:""}</header>`;
+function matches(){
+ return R[type].map((r,i)=>{
+  let score=0,why=[];
+  if(type!=="money"){const d=Math.abs(r.a-AREAS.indexOf(form.area));score+=3-d;why.push(d===0?"same area as you":d===1?"nearby area":"farther away")}
+  if(type==="food"){if(+form.hours<=r.max){score+=2;why.push("can use it in time");if(+form.hours<=8&&r.max<=8){score+=3;why.push("best for urgent food")}if(+form.hours>48&&r.max>48){score+=3;why.push("suits long-life food")}}else return null}
+  if(type==="clothes"){if(r.cat.includes(form.group)){score+=4;why.push("needs "+form.group.toLowerCase())}else return null}
+  if(type==="money"){if(r.cause===form.cause){score+=5;why.push("works on "+form.cause.toLowerCase())}}
+  return{r,i,score,why}}).filter(Boolean).sort((a,b)=>b.score-a.score);
+}
+const opts=(a,v)=>a.map(x=>`<option${x===v?" selected":""}>${x}</option>`).join("");
+const F={
+food:()=>`<label for="item">Food item</label><input id="item" placeholder="e.g. Chicken biryani" maxlength="40" value="${esc(form.item||"")}">
+<label for="qty">Portions</label><input id="qty" type="number" min="1" max="500" value="${esc(form.qty||"")}">
+<label for="hours">Safe to eat for (hours)</label><input id="hours" type="number" min="0" max="720" value="${esc(form.hours||"")}">
+<label for="area">Pickup area</label><select id="area">${opts(AREAS,form.area)}</select>`,
+clothes:()=>`<label for="item">Clothing item</label><input id="item" placeholder="e.g. Sweaters" maxlength="40" value="${esc(form.item||"")}">
+<label for="qty">Number of pieces</label><input id="qty" type="number" min="1" max="500" value="${esc(form.qty||"")}">
+<label for="group">For</label><select id="group">${opts(["Adults","Children","Winter wear"],form.group)}</select>
+<label for="cond">Condition</label><select id="cond">${opts(["Like new","Good","Torn or stained"],form.cond)}</select>
+<label for="area">Pickup area</label><select id="area">${opts(AREAS,form.area)}</select>`,
+money:()=>`<label for="qty">Amount in rupees (demo only)</label><input id="qty" type="number" min="10" max="100000" value="${esc(form.qty||"")}">
+<label for="cause">Cause</label><select id="cause">${opts(["Education","Health","Food"],form.cause)}</select>
+<p style="font-size:13px;color:var(--mute);margin-top:8px">No real payment is taken. Please do not enter any card or bank details anywhere.</p>`};
+const summary=d=>d.type==="money"?`Rs ${d.qty} for ${d.cause.toLowerCase()}`:d.type==="food"?`${d.qty} portions of ${d.item}`:`${d.qty} pieces of ${d.item}`;
+const V={
+home(){const n=db.list.length,m=db.list.filter(d=>d.type==="food").reduce((s,d)=>s+ +d.qty,0),c=db.list.filter(d=>d.type==="clothes").reduce((s,d)=>s+ +d.qty,0);
+ return head("Goodness From Your Home","Share food, clothes and help without leaving your home.")+
+ `<div class="stats"><div><b>${n}</b><span>Donations</span></div><div><b>${m}</b><span>Meal portions</span></div><div><b>${c}</b><span>Clothes</span></div></div>
+ <div class="card"><div class="buddy"><span class="face">🤖</span><div class="bubble"><b>Assalam o alaikum! I am Nek Buddy.</b><br>Tell me what you want to give, in English or Roman Urdu.</div></div>
+ <form id="aif" novalidate><label for="ai">Your message</label><input id="ai" placeholder="e.g. 5 plates biryani" maxlength="80"><p class="err" id="err" aria-live="polite"></p><button class="btn">✨ Ask AI</button></form></div>
+ <div class="card"><b>${level(points())[0]} ${level(points())[1]}</b> · ⭐ ${points()} points<div class="bar"><i style="width:${level(points())[2]?points()/level(points())[2]*100:100}%"></i></div><small>${level(points())[2]?level(points())[2]-points()+" points to the next level":"Top level reached!"}</small></div>
+ <h2>What would you like to give?</h2>
+ ${[["food","Share surplus food before it is wasted"],["clothes","Pass on clothes in good condition"],["money","Support a cause (no real payment)"]].map(([k,t])=>`<button class="choice" data-give="${k}"><span class="ic">${ICON[k]}</span><span><b>${NAME[k]}</b><small>${t}</small></span></button>`).join("")}
+ <p style="font-size:12px;color:var(--mute);text-align:center">Student prototype · ICT Group 3 · Receivers are samples · Counts show this phone only</p>`},
+form(){return head(ICON[type]+" Donate "+NAME[type].toLowerCase(),"Step 1 of 3: Details")+(form.ai?`<div class="card buddy"><span class="face">🤖</span><div class="bubble">I think this is <b>${NAME[type].toLowerCase()}</b> (${form.ai}% sure). Please check the details.</div></div>`:"")+`<form class="card" id="f" novalidate>${F[type]()}<p class="err" id="err" aria-live="polite"></p><button class="btn">Find a receiver</button></form><button class="btn alt" data-go="home">Back</button>`},
+match(){const m=matches();
+ return head("Smart match","Step 2 of 3: Choose a receiver")+m.map((x,k)=>`<button class="rec" data-pick="${x.i}" aria-pressed="${x.i===pick}">${k===0?'<span class="tag">Best match</span><br>':""}<b>${x.r.n}</b><br><small>${x.r.note}${x.why.length?"<br>Why: "+x.why.join(", "):""}</small></button>`).join("")+`<button class="btn" data-go="confirm">Continue</button><button class="btn alt" data-go="form">Back</button>`},
+confirm(){return head("Check and confirm","Step 3 of 3")+`<div class="card"><div class="row"><span>Donation</span><span>${esc(summary({type,...form}))}</span></div>${form.area?`<div class="row"><span>Pickup</span><span>${form.area}</span></div>`:""}<div class="row"><span>To</span><span>${R[type][pick].n}</span></div></div><button class="btn" id="ok">Confirm donation</button><button class="btn alt" data-go="match">Back</button>`},
+track(){const d=db.list.find(x=>x.id===cur);if(!d)return V.mine();
+ const st=d.type==="money"?STEPS_M:STEPS,end=d.step>=3;
+ return head(end?"Delivered. JazakAllah khair!":"Tracking your donation",d.id)+(end?'<div class="sticker">🎁💚</div><p style="text-align:center;margin-bottom:10px"><b>+20 bonus points!</b></p>':d.step===0?'<div class="sticker">🌟</div><p style="text-align:center;margin-bottom:10px"><b>You earned 10 points!</b></p>':d.step===2?'<div class="sticker">🚚</div>':"")+`<div class="card"><p><b>${ICON[d.type]} ${esc(summary(d))}</b><br><small>To ${d.to}</small></p>${st.map((s,i)=>`<div class="step ${i<=d.step?"done":""}"><span class="dot">${i<=d.step?"✓":i+1}</span>${s}</div>`).join("")}</div>${end?"":'<button class="btn" id="next">Demo: move to next status</button>'}<button class="btn alt" data-go="home">Donate again</button>`},
+mine(){return head("My donations","Saved on this phone only")+`<h2>My sticker badges</h2><div class="badges" style="margin-bottom:14px">${badges().map(([i,n,h,on])=>`<div class="badge${on?" on":""}"><b>${i}</b>${n}<br><small>${on?"Unlocked ✓":h}</small></div>`).join("")}</div>`+(db.list.length?db.list.slice().reverse().map(d=>`<button class="choice" data-open="${d.id}"><span class="ic">${ICON[d.type]}</span><span><b>${esc(summary(d))}</b><small>${d.id} · ${(d.type==="money"?STEPS_M:STEPS)[d.step]}</small></span></button>`).join("")+'<button class="btn alt" id="clear">Reset demo data</button>':'<div class="card">No donations yet. Try one from Home.</div><button class="btn" data-go="home">Donate now</button>')},
+about(){return head("About the project","Why it matters")+`
+<div class="card"><h2>Problem</h2><p>Good food and usable clothes are often thrown away at home, while many families need them. People want to help but may not know where or how to give.</p></div>
+<div class="card"><h2>Solution</h2><p>One simple app: enter the donation, get a suggested receiver, confirm and track it until delivery.</p></div>
+<div class="card"><h2>AI and ICT</h2><p>Nek Buddy is a small machine learning text classifier (Naive Bayes). It learns from example words and predicts food, clothes or money. It runs on your phone. This app was built with help from an AI assistant.</p></div>
+<div class="card"><h2>How smart match works</h2><p>Simple rules score each receiver by pickup area, how long food stays safe, clothing need and cause. It is rule-based, not machine learning.</p></div>
+<div class="card"><h2>SDGs</h2><ul><li>SDG 1: No Poverty</li><li>SDG 2: Zero Hunger</li><li>SDG 12: Responsible Consumption and Production</li><li>SDG 17: Partnerships for the Goals</li></ul></div>
+<div class="card"><h2>Islamic values</h2><p class="ar" lang="ar">وَكُلُوا وَاشْرَبُوا وَلَا تُسْرِفُوا ۚ إِنَّهُ لَا يُحِبُّ الْمُسْرِفِينَ</p><p>"Eat and drink, but do not waste. Truly, He does not love those who waste." (Quran 7:31)</p><p style="margin-top:8px">Our project supports charity, avoiding waste, moderation and human welfare.</p></div>
+<div class="card"><h2>Team: ICT Group 3</h2><ul>${["Amara Hidayat","Samavia Imran","Zumra Kanwal","Daniya Ahmed","Nida Fatima","Zaib Bakhtawar"].map(n=>`<li>${n}</li>`).join("")}</ul></div>`}};
+function render(){
+ app.innerHTML=V[view]();
+ const tab=view==="mine"||view==="track"?"mine":view==="about"?"about":"home";
+ document.getElementById("nav").innerHTML=[["home","🏠","Home"],["mine","📦","Track"],["about","ℹ️","About"]].map(([v,i,t])=>`<button data-go="${v}"${tab===v?' aria-current="page"':""}><span aria-hidden="true">${i}</span>${t}</button>`).join("");
+}
+function check(){
+ const e=m=>{document.getElementById("err").textContent=m;return false};
+ document.querySelectorAll("#f input,#f select").forEach(x=>form[x.id]=x.value.trim());
+ if(type!=="money"&&!form.item)return e("Please write the item name.");
+ const q=Number(form.qty),lo=type==="money"?10:1,hi=type==="money"?100000:500;
+ if(!Number.isInteger(q)||q<lo||q>hi)return e(`Enter a whole number from ${lo} to ${hi}.`);
+ if(type==="food"){if(form.hours==="")return e("Enter how many hours the food is safe.");if(+form.hours<2)return e("Food safety: it must stay safe for at least 2 hours so it can be collected.");if(+form.hours>720)return e("Enter 720 hours or less.")}
+ if(type==="clothes"&&form.cond==="Torn or stained")return e("Please donate only clean clothes in good condition. Torn items can be recycled.");
+ return true;
+}
+document.addEventListener("input",()=>{const e=document.getElementById("err");if(e)e.textContent=""});
+document.addEventListener("submit",ev=>{ev.preventDefault();if(ev.target.id==="aif"){ask();return}if(check()){const m=matches();if(!m.length){document.getElementById("err").textContent="No sample receiver can take this yet.";return}pick=m[0].i;go("match")}});
+document.addEventListener("click",ev=>{
+ const b=ev.target.closest("button");if(!b)return;
+ const d=b.dataset;
+ if(d.give){type=d.give;form={};go("form")}
+ else if(d.go){go(d.go)}
+ else if(d.pick!==undefined){pick=+d.pick;render()}
+ else if(d.open){cur=d.open;go("track")}
+ else if(b.id==="ok"){delete form.ai;const x={id:"GFH-"+(++db.seq),type,...form,to:R[type][pick].n,step:0};db.list.push(x);save();cur=x.id;go("track");confetti()}
+ else if(b.id==="next"){const x=db.list.find(y=>y.id===cur);if(x&&x.step<3){x.step++;save();render();if(x.step===3)confetti()}}
+ else if(b.id==="clear"){db={list:[],seq:100};save();render()}
+});
+render();
+</script>
+</body>
+</html>
